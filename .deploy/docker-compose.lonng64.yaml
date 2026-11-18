@@ -3,10 +3,11 @@ version: '3.8'
 services:
   dwz-server:
     container_name: dwz-server
-    image: docker.cnb.cool/mliev/dwz/dwz-server:latest-loong64
+    image: docker.cnb.cool/mliev/dwz/dwz-server:latest
     restart: always
     ports:
-      - "8080"  # 仅暴露给容器网络
+      - "8080"
+      - "8081:8080"  # 内置管理端位于 /admin/
     volumes:
       - "./config/:/app/config/"
     environment:
@@ -28,24 +29,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-
-  dwz-admin:
-    container_name: dwz-admin
-    image: docker.cnb.cool/mliev/open/dwz-admin-webui:latest-loong64
-    restart: always
-    ports:
-      - "8081:80"
-    depends_on:
-      dwz-server:
-        condition: service_healthy
-    environment:
-      - TZ=Asia/Shanghai
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
 
   mysql:
     image: ghcr.io/loong64/mariadb:11.8.2

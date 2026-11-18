@@ -1,87 +1,25 @@
-.git-clone: &git-clone
-  name: git-clone
-  git:
-    enable: true
-    submodules: true
-
-.build-amd64: &build-amd64
-  name: build-amd64
+.build-image: &build-image
+  name: build-multiplatform-image
   runner:
     tags: cnb:arch:amd64
+  git: &checkout
+    enable: true
+    submodules: true
   services:
     - docker
   env:
-    IMAGE_TAG: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:${CNB_COMMIT}-linux-amd64
-  stages:
-    - name: docker login
-      script: docker login -u ${CNB_TOKEN_USER_NAME} -p "${CNB_TOKEN}" ${CNB_DOCKER_REGISTRY}
-    - name: docker build
-      script: docker build --build-arg APP_VERSION=${CNB_BRANCH} --build-arg BUILD_TIME=${CNB_BUILD_START_TIME}  --build-arg GIT_COMMIT=${CNB_COMMIT_SHORT} -t ${IMAGE_TAG} .
-    - name: docker push
-      script: docker push ${IMAGE_TAG}
-    - name: resolve
-      type: cnb:resolve
-      options:
-        key: build-amd64
+    IMAGE_NAME: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+    APP_VERSION: ${CNB_BRANCH}
+    BUILD_TIME: ${CNB_BUILD_START_TIME}
+    GIT_COMMIT: ${CNB_COMMIT_SHORT}
 
-.build-arm: &build-arm
-  name: build-arm
-  runner:
-    tags: cnb:arch:arm64:v8
-  services:
-    - docker
-  env:
-    IMAGE_TAG: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:${CNB_COMMIT}-linux-arm64
-  stages:
-    - name: docker login
-      script: docker login -u ${CNB_TOKEN_USER_NAME} -p "${CNB_TOKEN}" ${CNB_DOCKER_REGISTRY}
-    - name: docker build
-      script: docker build --build-arg APP_VERSION=${CNB_BRANCH} --build-arg BUILD_TIME=${CNB_BUILD_START_TIME}  --build-arg GIT_COMMIT=${CNB_COMMIT_SHORT} -t ${IMAGE_TAG} .
-    - name: docker push
-      script: docker push ${IMAGE_TAG}
-    - name: resolve
-      type: cnb:resolve
-      options:
-        key: build-arm64
-.build-loong64: &build-loong64
-  name: build-loong64
-  env:
-    IMAGE_TAG: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:${CNB_COMMIT}-linux-loong64
-  docker:
-    image: node:22.23.2-slim
-  runner:
-    tags: cnb:arch:amd64:containerd-snapshotter
-  services:
-    - docker
-  stages:
-    - name: setting-env
-      script:
-        - apt-get update -y
-        - apt-get install --reinstall ca-certificates -y
-    - name: build-web
-      script:
-        - cd ./admin-webui
-        - npm config set registry https://registry.npmjs.org/ && npm install -g pnpm@10.34.5
-        - pnpm config set registry https://mirrors.cloud.tencent.com/npm/ && pnpm install --frozen-lockfile && pnpm run build:antd --filter=\!./docs
-    # 云原生构建自动构建Docker镜像并将它发布到制品库
-    - name: docker login
-      script:
-        - docker login -u ${CNB_TOKEN_USER_NAME} -p "${CNB_TOKEN}" ${CNB_DOCKER_REGISTRY}
-    - name: docker build && push
-      script: |
-        docker buildx build --platform linux/loong64 \
-          --build-arg APP_VERSION=${CNB_BRANCH} \
-          --build-arg BUILD_TIME=${CNB_BUILD_START_TIME}  \
-          --build-arg GIT_COMMIT=${CNB_COMMIT_SHORT}  \
-          -f Dockerfile.loong64 \
-          -t ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:${CNB_COMMIT}-linux-loong64 \
-          --push .
-    - name: resolve
-      type: cnb:resolve
-      options:
-        key: build-loong64
+.docker-login: &docker-login
+  name: docker login
+  script: echo "${CNB_TOKEN}" | docker login -u "${CNB_TOKEN_USER_NAME}" --password-stdin "${CNB_DOCKER_REGISTRY}"
+
 .build-bin: &build-bin
   name: build-bin
+  git: *checkout
   runner:
     tags: cnb:arch:amd64
   services:
@@ -101,7 +39,7 @@
         - cd ./admin-webui
         - npm exec --yes --registry=https://registry.npmjs.org --package=node@22.23.2 --package=pnpm@10.34.5 -- pnpm install --frozen-lockfile
         - npm exec --yes --registry=https://registry.npmjs.org --package=node@22.23.2 --package=pnpm@10.34.5 -- pnpm run build:antd --filter=\!./docs
-        - cd .. && mkdir -p ./static/admin && cp -a ./admin-webui/apps/web-antd/dist ./static/admin
+        - cd .. && mkdir -p ./static/admin && cp -a ./admin-webui/apps/web-antd/dist/. ./static/admin/
     - name: changelog
       image: cnbcool/changelog
       exports:
@@ -136,88 +74,30 @@
       type: cnb:resolve
       options:
         key: build-bin
+
 develop:
   push:
-    - <<: *git-clone
-    - <<: *build-arm
-    - <<: *build-amd64
-
-    - services:
-        - docker
-      name: "push"
-      env:
-        IMAGE_NAME: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+    - <<: *build-image
       stages:
-        - name: await the amd64
-          type: cnb:await
-          options:
-            key: build-amd64
-        - name: await the arm64
-          type: cnb:await
-          options:
-            key: build-arm64
-        - name: manifest
-          image: cnbcool/manifest
-          settings:
-            target: ${IMAGE_NAME}:${CNB_BRANCH}
-            template: ${IMAGE_NAME}:${CNB_COMMIT}-OS-ARCH
-            platforms:
-              - linux/amd64
-              - linux/arm64
-        - name: remove tag
-          type: artifact:remove-tag
-          options:
-            name: ${CNB_REPO_NAME}
-            tags:
-              - ${CNB_COMMIT}-linux-amd64
-              - ${CNB_COMMIT}-linux-arm64
-            type: docker
+        - *docker-login
+        - name: publish develop image
+          script: >-
+            .build/build-multi-platform.sh
+            --build-arg APP_VERSION --build-arg BUILD_TIME --build-arg GIT_COMMIT
+            --tag "${IMAGE_NAME}:develop" --push
 
 $:
   tag_push:
-    - <<: *git-clone
-    - <<: *build-amd64
-    - <<: *build-arm
     - <<: *build-bin
-    - services:
-        - docker
-      name: "push"
-      env:
-        IMAGE_NAME: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}
+    - <<: *build-image
       stages:
-        - name: await the amd64
-          type: cnb:await
-          options:
-            key: build-amd64
-        - name: await the arm64
-          type: cnb:await
-          options:
-            key: build-arm64
-        - name: await the build-bin
+        - name: await release attachments
           type: cnb:await
           options:
             key: build-bin
-        - name: manifest latest
-          image: cnbcool/manifest
-          settings:
-            target: ${IMAGE_NAME}:latest
-            template: ${IMAGE_NAME}:${CNB_COMMIT}-OS-ARCH
-            platforms:
-              - linux/amd64
-              - linux/arm64
-        - name: manifest version
-          image: cnbcool/manifest
-          settings:
-            target: ${IMAGE_NAME}:${CNB_BRANCH}
-            template: ${IMAGE_NAME}:${CNB_COMMIT}-OS-ARCH
-            platforms:
-              - linux/amd64
-              - linux/arm64
-        - name: remove tag
-          type: artifact:remove-tag
-          options:
-            name: ${CNB_REPO_NAME}
-            tags:
-              - ${CNB_COMMIT}-linux-amd64
-              - ${CNB_COMMIT}-linux-arm64
-            type: docker
+        - *docker-login
+        - name: publish release image
+          script: >-
+            .build/build-multi-platform.sh
+            --build-arg APP_VERSION --build-arg BUILD_TIME --build-arg GIT_COMMIT
+            --tag "${IMAGE_NAME}:${CNB_BRANCH}" --tag "${IMAGE_NAME}:latest" --push

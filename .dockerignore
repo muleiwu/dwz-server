@@ -29,7 +29,6 @@ docker-compose.yml
 config.yaml
 
 # 忽略README和文档
-LICENSE
 README.md
 *.md
 docs/
@@ -41,3 +40,9 @@ go.work
 go.work.sum
 vendor/
 **/node_modules
+
+dist/
+static/admin/
+admin-webui/.git
+**/.turbo
+admin-webui/**/dist
