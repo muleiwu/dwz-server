@@ -13,7 +13,7 @@
   <a href="https://github.com/gin-gonic/gin"><img src="https://img.shields.io/badge/Gin-1.12.0-008ECF" alt="Gin 1.12.0"></a>
   <a href="https://gorm.io/"><img src="https://img.shields.io/badge/GORM-1.31.2-00A1EA" alt="GORM 1.31.2"></a>
   <a href="https://github.com/muleiwu/dwz-server/releases"><img src="https://img.shields.io/github/v/release/muleiwu/dwz-server" alt="Release"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Custom-orange" alt="License: Custom"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
 </p>
 
 ## 简介
@@ -23,8 +23,6 @@
 项目既可以用 SQLite、内存缓存和本地发号器单机运行，也可以接入 MySQL/MariaDB/PostgreSQL 与 Redis，用于生产环境和多实例部署。
 
 > **部署与首次使用的关键前置**：创建正式短链前，必须先配置公开短域名的 DNS、证书和反向代理。程序按实际收到的 HTTP `Host + 短码` 查找记录——Host 被改成内部地址、容器名或错误端口时，后台和健康检查可能一切正常，但公开短链仍会返回 404。详见[首次使用说明](https://mdoc.cc/mliev/dwz/v2.22.3/391)与[宝塔面板安装教程](https://mdoc.cc/mliev/dwz/v2.22.3/335)。
-
-> **许可证提示**：本项目使用自定义许可证，不是标准开源协议。协议范围内可免费用于商业或非商业用途，但必须保留版权标识，且不得重新分发派生版本；使用前请阅读 [LICENSE](LICENSE)。
 
 ## 功能亮点
 
@@ -87,6 +85,8 @@
 | 标准生产 | MySQL / MariaDB / PostgreSQL | Redis | Redis |
 
 ### Docker
+
+Docker 会按主机架构自动选择 Linux 镜像。支持的 11 个平台目标见[构建指南](docs/manual-build.md)。
 
 创建空目录并写入以下 `compose.yaml`：
 
@@ -181,6 +181,6 @@ go test ./...
 
 ## 许可证
 
-版权所有 © 2025 合肥木雷坞信息技术有限公司。本项目在许可协议范围内允许商业或非商业使用，但要求保留版权标识，并限制再授权与派生版本再分发，完整条款以 [LICENSE](LICENSE) 为准。
+社区版采用 MIT 许可证，允许商用、修改和再分发。分发软件副本或其实质性部分时，须保留版权及许可声明。第三方组件沿用各自的许可证。[查看完整协议](LICENSE)。
 
 感谢贡献者 [@bh1xaq](https://cnb.cool/bh1xaq) 对项目的帮助。

@@ -292,29 +292,28 @@ docker build \
 
 ### 多架构构建
 
-使用 Docker Buildx 构建多架构镜像：
+从包含 `admin-webui` 子模块的仓库根目录运行。脚本使用根 Dockerfile，在构建机上编译一次管理端，再用 Go 交叉编译服务端。最终镜像保留 SQLite、CA 证书、时区数据和健康检查。构建过程无需 QEMU。
+
+| CPU 架构 | Linux 镜像目标 |
+| --- | --- |
+| x86 | `linux/386`、`linux/amd64`、`linux/amd64/v2`、`linux/amd64/v3` |
+| ARM | `linux/arm/v6`、`linux/arm/v7`、`linux/arm64` |
+| 龙芯、RISC-V、POWER、IBM Z | `linux/loong64`、`linux/riscv64`、`linux/ppc64le`、`linux/s390x` |
 
 ```bash
-# 创建并使用 buildx 构建器
-docker buildx create --name multiarch --use
+# 使用支持多平台导出的 Buildx 构建器
+docker buildx create --name dwz-builder --driver docker-container --use
 
-# 构建并推送多架构镜像
-docker buildx build \
-    --platform linux/amd64,linux/arm64 \
-    --build-arg APP_VERSION=v1.0.0 \
-    -t your-registry/dwz-server:latest \
-    --push .
+# 本地导出完整 OCI 镜像，不需要仓库账号
+.build/build-multi-platform.sh --output type=oci,dest=/tmp/dwz-server.oci.tar
+
+# 登录目标镜像仓库后，构建并推送同一版本的全部平台
+.build/build-multi-platform.sh --build-arg APP_VERSION=v1.0.0 \
+    --tag your-registry/dwz-server:v1.0.0 --push
+docker buildx imagetools inspect your-registry/dwz-server:v1.0.0
 ```
 
-### 龙芯架构构建
-
-```bash
-docker buildx build \
-    --platform linux/loong64 \
-    --build-arg APP_VERSION=v1.0.0 \
-    -f Dockerfile.loong64 \
-    -t dwz-server:loong64 .
-```
+CNB 在 `develop` 分支推送时更新 `:develop`，在 Git 标签的 Release 附件上传成功后发布版本标签及 `:latest`。龙芯与其他架构使用相同的镜像名和标签。单平台调试可直接运行 `docker buildx build --platform linux/loong64 --load -t dwz-server:loong64 .`。
 
 ## 📁 目录结构说明
 
@@ -336,8 +335,8 @@ dwz-server/
 │   ├── dwz-server_Windows_x86_64.zip
 │   ├── dwz-server_Windows_arm64.zip
 │   └── ...
-├── Dockerfile                   # 标准 Dockerfile
-├── Dockerfile.loong64           # 龙芯架构 Dockerfile
+├── Dockerfile                   # 单平台与多平台镜像共用
+├── .build/build-multi-platform.sh  # Buildx 多平台构建入口
 ├── .goreleaser.yaml             # GoReleaser 配置
 └── main.go                      # 入口文件
 ```

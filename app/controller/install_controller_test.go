@@ -3,11 +3,29 @@ package controller
 import (
 	"bytes"
 	"html/template"
+	"os"
 	"strings"
 	"testing"
 
 	"cnb.cool/mliev/dwz/dwz-server/v2/app/service"
 )
+
+func TestInstallPageIncludesCommunityLicense(t *testing.T) {
+	license, err := os.ReadFile("../../LICENSE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl := template.Must(template.ParseGlob("../../templates/*.html"))
+	var page bytes.Buffer
+	if err := tpl.ExecuteTemplate(&page, "install.html", installPageData{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, paragraph := range strings.Split(strings.TrimSpace(string(license)), "\n\n") {
+		if !strings.Contains(page.String(), strings.Join(strings.Fields(paragraph), " ")) {
+			t.Fatalf("installer is missing license text: %s", paragraph)
+		}
+	}
+}
 
 func TestInstallPageDatabaseOptions(t *testing.T) {
 	tpl, err := template.ParseGlob("../../templates/*.html")

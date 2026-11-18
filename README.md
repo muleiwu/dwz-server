@@ -13,7 +13,7 @@ English | [简体中文](README.zh-CN.md)
   <a href="https://github.com/gin-gonic/gin"><img src="https://img.shields.io/badge/Gin-1.12.0-008ECF" alt="Gin 1.12.0"></a>
   <a href="https://gorm.io/"><img src="https://img.shields.io/badge/GORM-1.31.2-00A1EA" alt="GORM 1.31.2"></a>
   <a href="https://github.com/muleiwu/dwz-server/releases"><img src="https://img.shields.io/github/v/release/muleiwu/dwz-server" alt="Release"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Custom-orange" alt="License: Custom"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
 </p>
 
 ## Introduction
@@ -23,8 +23,6 @@ Muleiwu URL Shortener (dwz-server) combines short-link management, multi-domain 
 It runs standalone on SQLite with an in-memory cache and a local ID generator, or on MySQL/MariaDB/PostgreSQL plus Redis for production and multi-instance deployments.
 
 > **Important:** before creating production short links, configure your public short domain's DNS, certificate, and reverse proxy. The app resolves links by the exact `Host + short code` it receives — if a proxy rewrites Host to an internal address, container name, or wrong port, the admin panel and health check stay green while public short links return 404. See the [first-use guide](https://mdoc.cc/mliev/dwz/v2.22.3/391) and the [aaPanel tutorial](https://mdoc.cc/mliev/dwz/v2.22.3/335) (both in Chinese).
-
-> **License notice:** this project uses a custom license, not a standard open-source one. Commercial and non-commercial use is free within the terms, but you must retain copyright notices and may not redistribute derivative versions. Read [LICENSE](LICENSE) before using, modifying, or deploying.
 
 ## Features
 
@@ -87,6 +85,8 @@ Four diagrams, grounded in the repository code, are provided as interactive HTML
 | Standard production | MySQL / MariaDB / PostgreSQL | Redis | Redis |
 
 ### Docker
+
+Docker selects the matching Linux image for your host. The [build guide](docs/manual-build.md) lists all 11 platform targets.
 
 Create an empty directory with this `compose.yaml`:
 
@@ -181,6 +181,6 @@ Never modify published migrations — add same-named migration files in all thre
 
 ## License
 
-Copyright © 2025 Hefei Muleiwu Information Technology Co., Ltd. The project permits commercial and non-commercial use within the license terms, requires retained copyright notices, and restricts re-licensing and redistribution of derivative versions. Full terms in [LICENSE](LICENSE).
+The Community Edition is available under the MIT License, which permits commercial use, modification and redistribution. Include the copyright and permission notices in copies or substantial portions of the software. Third-party components retain their respective licenses. [Full license](LICENSE).
 
 Thanks to contributor [@bh1xaq](https://cnb.cool/bh1xaq) for their help.
