@@ -1,31 +1,71 @@
-# dwz-server 架构图 / Architecture Diagrams
+# Architecture Diagrams (archify)
 
-使用 [archify](https://github.com/tt-a1i/archify) 生成的中英文双语交互式架构图，按语言分目录存放。每张图均为独立 HTML（内置主题切换、缩放、搜索、语义视图与导出），同名 `.json` 为其规格文件。
-Bilingual interactive diagrams generated with [archify](https://github.com/tt-a1i/archify), organized by language. Each diagram is a standalone HTML (theme toggle, pan/zoom, search, semantic views, export); the matching `.json` is its specification.
+English · [简体中文](README.zh-CN.md)
 
-| 图 / Diagram | 中文 (`zh-CN/`) | English (`en/`) |
-|---|---|---|
-| 系统总体架构 / System architecture | [zh-CN/system-architecture.html](zh-CN/system-architecture.html) | [en/system-architecture.html](en/system-architecture.html) |
-| 启动装配流程 / Startup assembly (workflow) | [zh-CN/startup-assembly.html](zh-CN/startup-assembly.html) | [en/startup-assembly.html](en/startup-assembly.html) |
-| 短码跳转时序 / Redirect sequence | [zh-CN/redirect-flow.html](zh-CN/redirect-flow.html) | [en/redirect-flow.html](en/redirect-flow.html) |
-| 点击统计数据流 / Click statistics dataflow | [zh-CN/click-statistics.html](zh-CN/click-statistics.html) | [en/click-statistics.html](en/click-statistics.html) |
+System architecture diagrams for this repository, generated with [archify](https://github.com/tt-a1i/archify). The Chinese and English versions share the same layout and are generated from the same pipeline, so they stay structurally identical.
 
-## 事实依据 / Evidence
+## Directory layout
 
-- 全部节点与消息均以仓库代码为据（装配链 `config/app.go`、短码分发 `config/autoload/short_code_dispatch.go`、跳转解析 `app/service/shortlink_service.go`、goose 迁移 `pkg/service/migration` 等）。
-  All nodes and messages are grounded in repository code (assembly chain, short-code dispatch, redirect resolution, goose migrations, etc.).
-- 架构图两份规格带有 Git 校验的源码锚点（`meta.repository`，revision `f80ca31`，local-only 链接模式，共 17 处引用）。
-  The two architecture specs carry Git-verified source anchors (`meta.repository`, revision `f80ca31`, local-only link mode, 17 references).
-- 每份 HTML 均通过 archify showcase 校验（9/9 检查、0 错误、0 警告）与浏览器 visual-check（1440×900 / 2048×1320，明暗双主题，无溢出）；验证证据为生成时一次性过程产物，不入库（已由 `.gitignore` 排除）。
-  Every HTML passed archify showcase validation (9/9 checks, 0 errors, 0 warnings) and browser visual-check (1440×900 / 2048×1320, light and dark, no overflow); the evidence files are one-off process artifacts and are not tracked (excluded via `.gitignore`).
-
-## 重新生成 / Regenerate
-
-```bash
-cd ~/.claude/skills/archify   # archify skill 目录 / skill directory
-node bin/archify.mjs deliver <type> <spec.json> <output.html> --quality showcase --json
-# 架构图需附加 / architecture specs also need:
-#   --repo-root /path/to/dwz-server
+```
+docs/archify/
+├── zh-CN/                                    # Chinese diagrams
+│   ├── message-push-system.architecture.json # editable source (single source of truth)
+│   ├── message-push-system.html              # standalone interactive deliverable
+│   ├── message-push-system.png               # 4x light export (7456x2776), used by README.zh-CN.md
+│   └── message-push-system.visual-check.*    # browser validation evidence (gitignored)
+└── en/                                       # English diagrams (same structure, .en suffix)
 ```
 
-图类型 / diagram types: `architecture` · `workflow` · `sequence` · `dataflow`
+- `*.architecture.json` — the only editable source: a typed-IR spec of components, boundaries, connections, cards, and views.
+- `*.html` — the `deliver` output: a self-contained interactive file with theme switching, pan/zoom, and view chapters.
+- `*.png` — 4x light-theme raster export referenced by the root README files.
+- `*.visual-check.*` — automated browser evidence produced by `visual-check`; gitignored and regenerable at any time.
+
+## The archify skill
+
+[archify](https://github.com/tt-a1i/archify) is an open-source agent skill: a Node.js rendering and validation system that turns a small typed JSON spec into a checked, interactive HTML diagram. Install once per machine:
+
+```bash
+npx skills add tt-a1i/archify -g    # installs to ~/.claude/skills/archify
+```
+
+The CLI lives at `~/.claude/skills/archify/bin/archify.mjs` (run Node against it; no npm install needed inside the skill).
+
+## Updating the diagrams
+
+Run from the repository root. Set `A=~/.claude/skills/archify`, and replace `<lang>` with `zh-CN` (files without suffix) or `en` (files with `.en` suffix):
+
+```bash
+# 1. Edit the source JSON for the language you are changing:
+#    docs/archify/<lang>/message-push-system[.en].architecture.json
+
+# 2. Validate; repair only what diagnostics point at (subject + supportedFixes)
+node $A/bin/archify.mjs validate architecture \
+  docs/archify/en/message-push-system.en.architecture.json --quality standard --json
+
+# 3. Deliver: render + 9 artifact checks + atomic replace of the HTML
+node $A/bin/archify.mjs deliver architecture \
+  docs/archify/en/message-push-system.en.architecture.json \
+  docs/archify/en/message-push-system.en.html --quality standard --json
+
+# 4. Browser evidence (optional; sidecars land next to the HTML)
+node $A/bin/archify.mjs visual-check docs/archify/en/message-push-system.en.html --json
+
+# 5. Export the PNG (4x light, overwrites the committed PNG)
+node scripts/export-archify-diagram.mjs \
+  docs/archify/en/message-push-system.en.html \
+  docs/archify/en/message-push-system.en.png 4
+```
+
+## Keeping both languages in sync
+
+- Any **geometry change** (positions, sizes, routes, viewBox) must be applied to both JSON files; content is then translated per language.
+- Keep code identifiers in English inside localized copy: API paths, protocols, stream names (`push:stream:dead_letter`), product names (Redis, Vue · Vben Admin).
+- `meta.locale` (`zh-CN` / `en`) localizes only the viewer chrome — legend, title, a11y, `<html lang>`; it never translates authored content.
+
+## Gotchas learned the hard way
+
+- `via` on a connection must be a **polyline of bend points**, not a single point — a lone point produces a diagonal segment that crosses nodes.
+- The readability gate fits the viewBox by **viewport height**: keep the viewBox aspect ratio near ~2.69 (currently 1880x700) or projected node text falls below the floor on 1440x900.
+- Label placement tools, in order of preference: default position → `labelDy` / `labelDx` → `labelSegment` → `labelAt`.
+- Repair loop discipline: change only the diagnosed subject each round; if two consecutive rounds do not reduce the error count, stop and report the unresolved diagnostics.
