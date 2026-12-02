@@ -11,7 +11,8 @@ func (Redis) InitConfig() map[string]any {
 	return map[string]any{
 		"redis.host":     env.GetString("redis.host", "localhost"),
 		"redis.port":     env.GetInt("redis.port", 6379),
-		"redis.password": env.GetString("redis.password", ""),
-		"redis.db":       env.GetInt("redis.db", 0),
+		"redis.password":              env.GetString("redis.password", ""),
+		"redis.db":                    env.GetInt("redis.db", 0),
+		"redis.startup_retry_timeout": env.GetString("redis.startup_retry_timeout", "60s"),
 	}
 }

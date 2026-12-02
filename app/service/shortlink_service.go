@@ -731,12 +731,15 @@ func (s *ShortLinkService) withABTestFeedbackToken(targetURL string, abTestInfo 
 
 // findShortLinkByCode 通过短代码查找短链
 func (s *ShortLinkService) findShortLinkByCode(domain, shortCode string) (*model.ShortLink, error) {
+	db := s.helper.GetDatabase()
+	if db == nil {
+		return nil, errors.New("数据库连接不可用")
+	}
 	// 策略1：直接通过custom_code字段查找（适用于自定义代码和新的分布式发号器代码）
 	var shortLink model.ShortLink
 	link := model.ShortLink{}
-	err := s.helper.GetDatabase().Table(link.TableName()).Where("domain = ? AND short_code = ? AND deleted_at IS NULL", domain, shortCode).First(&shortLink).Error
-	if err != nil {
-		return nil, gorm.ErrRecordNotFound
+	if err := db.Table(link.TableName()).Where("domain = ? AND short_code = ? AND deleted_at IS NULL", domain, shortCode).First(&shortLink).Error; err != nil {
+		return nil, err
 	}
 
 	return &shortLink, nil
