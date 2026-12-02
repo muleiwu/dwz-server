@@ -1,9 +1,12 @@
 package assembly
 
 import (
+	"context"
 	"reflect"
+	"time"
 
 	installedImpl "cnb.cool/mliev/dwz/dwz-server/v2/pkg/service/installed/impl"
+	"cnb.cool/mliev/dwz/dwz-server/v2/pkg/service/startup_retry"
 	"cnb.cool/mliev/open/go-web/pkg/container"
 	redisConfig "cnb.cool/mliev/open/go-web/pkg/server/redis/config"
 	redisDriver "cnb.cool/mliev/open/go-web/pkg/server/redis/driver"
@@ -11,9 +14,16 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// Redis wraps go-web's redis driver, gated on install state so the boot
-// path doesn't fail when redis is not yet configured.
-type Redis struct{}
+// Redis wraps go-web's redis driver, gated on install state and whether Redis
+// is actually configured for cache or ID generation. When enabled, transient
+// startup connection failures are retried with exponential backoff before
+// failing fast.
+type Redis struct {
+	InitialInterval   time.Duration
+	MaxInterval       time.Duration
+	DisableSignalTrap bool
+	MakeFunc          func(*redisConfig.RedisConfig) (*redis.Client, error)
+}
 
 func (Redis) Type() reflect.Type { return reflect.TypeFor[*redis.Client]() }
 func (Redis) DependsOn() []reflect.Type {
@@ -24,7 +34,7 @@ func (Redis) DependsOn() []reflect.Type {
 	}
 }
 
-func (Redis) Assembly() (any, error) {
+func (r Redis) Assembly() (any, error) {
 	logger := container.MustGet[gsr.Logger]()
 	installed := container.MustGet[*installedImpl.Installed]()
 	if !installed.IsInstalled() {
@@ -33,11 +43,38 @@ func (Redis) Assembly() (any, error) {
 	}
 
 	cfg := container.MustGet[gsr.Provider]()
-	rc := redisConfig.NewRedis(cfg)
-	client, err := redisDriver.RedisDriverManager.Make("redis", rc)
-	if err != nil {
-		logger.Error("[redis] Redis 连接失败: " + err.Error())
+	if !startup_retry.IsRedisRequired(cfg) {
+		logger.Info("[redis] 未启用 Redis 驱动，跳过 Redis 连接")
 		return (*redis.Client)(nil), nil
 	}
+
+	rc := redisConfig.NewRedis(cfg)
+	timeout := startup_retry.ParseTimeout(
+		cfg.GetString("redis.startup_retry_timeout", "60s"),
+		startup_retry.DefaultTimeout,
+	)
+
+	makeFn := r.MakeFunc
+	if makeFn == nil {
+		makeFn = func(c *redisConfig.RedisConfig) (*redis.Client, error) {
+			return redisDriver.RedisDriverManager.Make("redis", c)
+		}
+	}
+
+	client, err := startup_retry.Do(context.Background(), startup_retry.Options{
+		Component:         "redis",
+		Timeout:           timeout,
+		InitialInterval:   r.InitialInterval,
+		MaxInterval:       r.MaxInterval,
+		Logger:            logger,
+		DisableSignalTrap: r.DisableSignalTrap,
+	}, func(context.Context) (*redis.Client, error) {
+		return makeFn(rc)
+	})
+	if err != nil {
+		logger.Error("[redis] Redis 已启用但连接失败，拒绝启动: " + err.Error())
+		return nil, err
+	}
+	logger.Info("[redis] Redis 连接成功")
 	return client, nil
 }

@@ -20,7 +20,8 @@ func (Database) InitConfig() map[string]any {
 		"database.port":     env.GetInt("database.port", 3306),
 		"database.dbname":   env.GetString("database.dbname", "dwz"),
 		"database.username": env.GetString("database.username", "dwz"),
-		"database.password": env.GetString("database.password", "dwz"),
+		"database.password":              env.GetString("database.password", "dwz"),
+		"database.startup_retry_timeout": env.GetString("database.startup_retry_timeout", "60s"),
 		// retained for backwards compatibility with any direct readers
 		"database.filepath": env.GetString("database.filepath", "./config/sqlite.db"),
 	}

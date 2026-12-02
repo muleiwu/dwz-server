@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 
 	"cnb.cool/mliev/dwz/dwz-server/v2/app/dao"
@@ -15,9 +16,27 @@ import (
 // IDGenerator implements go-web's ServerInterface. Run() builds the configured
 // driver, walks active domains to seed counters, and registers the resulting
 // generator into the container so helper.GetIdGenerator() can resolve it.
-type IDGenerator struct{}
+type IDGenerator struct {
+	FatalOnError bool
+	exitFunc     func(int)
+}
 
 func (s *IDGenerator) Run() error {
+	err := s.run()
+	if err != nil && s.FatalOnError {
+		if logger := helper.GetHelper().GetLogger(); logger != nil {
+			logger.Error(err.Error())
+		}
+		exit := s.exitFunc
+		if exit == nil {
+			exit = os.Exit
+		}
+		exit(1)
+	}
+	return err
+}
+
+func (s *IDGenerator) run() error {
 	h := helper.GetHelper()
 	logger := h.GetLogger()
 	logger.Info("加载发号器")
@@ -27,16 +46,16 @@ func (s *IDGenerator) Run() error {
 		return nil
 	}
 
-	driver := h.GetConfig().GetString("id_generator.driver", "redis")
+	driver := h.GetConfig().GetString("id_generator.driver", "local")
 	logger.Info("加载ID发号器驱动: " + driver)
 
 	if driver == "redis" && h.GetRedis() == nil {
-		panic(errors.New("ID发号器驱动配置为：redis，但Redis服务不可用，拒绝启动"))
+		return errors.New("[id_generator] ID发号器驱动配置为：redis，但Redis服务不可用，拒绝启动")
 	}
 
 	idGenerator, err := s.initializeDomainCounters(driver)
 	if err != nil {
-		return err
+		return fmt.Errorf("[id_generator] %w", err)
 	}
 
 	container.Register(container.NewSimpleProvider(reflect.TypeFor[interfaces.IDGenerator](), idGenerator))

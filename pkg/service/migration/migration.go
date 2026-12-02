@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"strings"
 	"time"
 
@@ -59,10 +60,27 @@ var dirByDriver = map[string]string{
 // It reads a base embed.FS plus any EE-supplied embed.FS and applies them
 // in dialect-specific subdirectories, gated by the install state.
 type Migration struct {
-	BaseFS embed.FS
+	BaseFS       embed.FS
+	FatalOnError bool
+	exitFunc     func(int)
 }
 
 func (m *Migration) Run() error {
+	err := m.run()
+	if err != nil && m.FatalOnError {
+		if logger := helper.GetHelper().GetLogger(); logger != nil {
+			logger.Error(err.Error())
+		}
+		exit := m.exitFunc
+		if exit == nil {
+			exit = os.Exit
+		}
+		exit(1)
+	}
+	return err
+}
+
+func (m *Migration) run() error {
 	h := helper.GetHelper()
 	logger := h.GetLogger()
 

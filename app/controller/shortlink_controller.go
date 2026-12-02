@@ -469,20 +469,31 @@ func (ctrl ShortLinkController) renderInternalErrorPage(c httpInterfaces.RouterC
 // renderErrorPage 通用错误页面渲染方法
 func (ctrl ShortLinkController) renderErrorPage(c httpInterfaces.RouterContextInterface, domain, template string, statusCode int) {
 	helper := helperPkg.GetHelper()
-	// 获取域名信息
-	domainService := service.NewDomainService(helper)
-	domainInfo, err := domainService.GetDomainByName(domain)
 
-	siteName := helper.GetEnv().GetString("website.name", "短网址服务")
-	copyright := helper.GetEnv().GetString("website.copyright", "")
-	logoURL := ""
-	if branding, brandingErr := service.NewBrandingService(helper).GetPublicBranding(domain); brandingErr == nil {
-		if branding.BrandName != "" {
-			siteName = branding.BrandName
-		}
-		logoURL = branding.LogoURL
-		copyright = branding.CopyrightText
+	siteName := "短网址服务"
+	copyright := ""
+	if env := helper.GetEnv(); env != nil {
+		siteName = env.GetString("website.name", "短网址服务")
+		copyright = env.GetString("website.copyright", "")
 	}
+	logoURL := ""
+
+	var domainInfo *model.Domain
+	var domainErr error
+	if helper.GetDatabase() != nil {
+		domainService := service.NewDomainService(helper)
+		domainInfo, domainErr = domainService.GetDomainByName(domain)
+		if branding, brandingErr := service.NewBrandingService(helper).GetPublicBranding(domain); brandingErr == nil {
+			if branding.BrandName != "" {
+				siteName = branding.BrandName
+			}
+			logoURL = branding.LogoURL
+			copyright = branding.CopyrightText
+		}
+	} else {
+		domainErr = errors.New("database unavailable")
+	}
+
 	// 默认数据
 	pageData := ErrorPageData{
 		SiteName:     siteName,
@@ -493,7 +504,7 @@ func (ctrl ShortLinkController) renderErrorPage(c httpInterfaces.RouterContextIn
 		Copyright:    copyright,
 	}
 
-	if err == nil {
+	if domainErr == nil && domainInfo != nil {
 		pageData.SiteName = domainInfo.SiteName
 		if pageData.SiteName == "" {
 			pageData.SiteName = "短网址服务"
@@ -531,24 +542,30 @@ func (ctrl ShortLinkController) renderSecurityMessagePage(c httpInterfaces.Route
 
 func (ctrl ShortLinkController) renderSecurityPage(c httpInterfaces.RouterContextInterface, domain, template string, statusCode int, pageData SecurityPageData) {
 	helper := helperPkg.GetHelper()
-	domainService := service.NewDomainService(helper)
-	domainInfo, err := domainService.GetDomainByName(domain)
-	pageData.SiteName = helper.GetEnv().GetString("website.name", "短网址服务")
-	pageData.Copyright = helper.GetEnv().GetString("website.copyright", "")
-	pageData.Domain = domain
-	if branding, brandingErr := service.NewBrandingService(helper).GetPublicBranding(domain); brandingErr == nil {
-		if branding.BrandName != "" {
-			pageData.SiteName = branding.BrandName
-		}
-		pageData.LogoURL = branding.LogoURL
-		pageData.Copyright = branding.CopyrightText
+	pageData.SiteName = "短网址服务"
+	pageData.Copyright = ""
+	if env := helper.GetEnv(); env != nil {
+		pageData.SiteName = env.GetString("website.name", "短网址服务")
+		pageData.Copyright = env.GetString("website.copyright", "")
 	}
-	if err == nil {
-		if domainInfo.SiteName != "" {
-			pageData.SiteName = domainInfo.SiteName
+	pageData.Domain = domain
+	if helper.GetDatabase() != nil {
+		domainService := service.NewDomainService(helper)
+		domainInfo, err := domainService.GetDomainByName(domain)
+		if branding, brandingErr := service.NewBrandingService(helper).GetPublicBranding(domain); brandingErr == nil {
+			if branding.BrandName != "" {
+				pageData.SiteName = branding.BrandName
+			}
+			pageData.LogoURL = branding.LogoURL
+			pageData.Copyright = branding.CopyrightText
 		}
-		pageData.ICPNumber = domainInfo.ICPNumber
-		pageData.PoliceNumber = domainInfo.PoliceNumber
+		if err == nil && domainInfo != nil {
+			if domainInfo.SiteName != "" {
+				pageData.SiteName = domainInfo.SiteName
+			}
+			pageData.ICPNumber = domainInfo.ICPNumber
+			pageData.PoliceNumber = domainInfo.PoliceNumber
+		}
 	}
 	c.HTML(statusCode, template, pageData)
 }

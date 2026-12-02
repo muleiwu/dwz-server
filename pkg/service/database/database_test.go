@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -58,5 +59,22 @@ func TestOpenReturnsConnectionError(t *testing.T) {
 	db, err := Open(&config.DatabaseConfig{Driver: "mariadb"})
 	if db != nil || !errors.Is(err, want) {
 		t.Fatalf("connection error was not preserved: %v", err)
+	}
+}
+
+func TestOpenAndPingVerifiesConnectivity(t *testing.T) {
+	db, err := OpenAndPing(context.Background(), &config.DatabaseConfig{Driver: "memory"})
+	if err != nil || db == nil {
+		t.Fatalf("expected memory driver OpenAndPing to succeed, got db=%v err=%v", db, err)
+	}
+	if sqlDB, dbErr := db.DB(); dbErr == nil {
+		_ = sqlDB.Close()
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	failedDB, err := OpenAndPing(ctx, &config.DatabaseConfig{Driver: "memory"})
+	if err == nil || failedDB != nil {
+		t.Fatalf("expected canceled context PingContext to fail, got db=%v err=%v", failedDB, err)
 	}
 }
