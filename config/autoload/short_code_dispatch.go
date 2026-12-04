@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"cnb.cool/mliev/dwz/dwz-server/v2/app/controller"
+	"cnb.cool/mliev/dwz/dwz-server/v2/pkg/helper"
 	httpInterfaces "cnb.cool/mliev/open/go-web/pkg/server/http_server/interfaces"
 )
 
@@ -31,6 +32,11 @@ func shortCodeDispatch() httpInterfaces.HandlerFunc {
 	ctrl := controller.ShortLinkController{}
 	return func(c httpInterfaces.RouterContextInterface) {
 		if c.Method() != "GET" {
+			c.Next()
+			return
+		}
+
+		if installed := helper.GetHelper().GetInstalled(); installed == nil || !installed.IsInstalled() {
 			c.Next()
 			return
 		}

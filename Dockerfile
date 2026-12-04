@@ -41,6 +41,6 @@ COPY --from=builder-go /usr/share/zoneinfo/ /usr/share/zoneinfo/
 COPY --from=builder-go /runtime/ /
 COPY LICENSE ./
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/simple"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=65s --retries=3 \
+    CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
 CMD ["./dwz", "start"]

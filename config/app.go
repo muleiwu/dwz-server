@@ -71,8 +71,8 @@ func DefaultAssembliesWithVersion(version, gitCommit, buildTime string) []interf
 // this slice. migrationsFS is the embedded SQL tree forwarded from main.go.
 func DefaultServers(migrationsFS embed.FS) []interfaces.ServerInterface {
 	return []interfaces.ServerInterface{
-		&migration.Migration{BaseFS: migrationsFS},
-		&idGenerator.IDGenerator{},
+		&migration.Migration{BaseFS: migrationsFS, FatalOnError: true},
+		&idGenerator.IDGenerator{FatalOnError: true},
 		&httpServer.HttpServer{},
 	}
 }
