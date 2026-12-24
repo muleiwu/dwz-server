@@ -272,7 +272,7 @@ func (s *UserService) ChangePassword(id uint64, req *dto.ChangePasswordRequest) 
 }
 
 // ResetPassword 重置密码
-func (s *UserService) ResetPassword(id uint64, req *dto.ResetPasswordRequest) error {
+func (s *UserService) ResetPassword(id uint64, req *dto.ResetPasswordRequest, actorIsSystemAdmin bool) error {
 	// 获取用户
 	user, err := s.userDAO.GetByID(id)
 	if err != nil {
@@ -280,6 +280,9 @@ func (s *UserService) ResetPassword(id uint64, req *dto.ResetPasswordRequest) er
 			return errors.New("用户不存在")
 		}
 		return err
+	}
+	if user.IsSystemAdmin && !actorIsSystemAdmin {
+		return errors.New("无权限管理系统管理员")
 	}
 
 	// 设置新密码

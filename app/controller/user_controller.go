@@ -218,7 +218,7 @@ func (ctrl UserController) ResetPassword(c httpInterfaces.RouterContextInterface
 	}
 
 	userService := service.NewUserService(helper)
-	err = userService.ResetPassword(id, &req)
+	err = userService.ResetPassword(id, &req, middleware.IsSystemAdmin(c))
 	if err != nil {
 		if strings.Contains(err.Error(), "不存在") {
 			ctrl.Error(c, constants.ErrCodeNotFound, err.Error())
