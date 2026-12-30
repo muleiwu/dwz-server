@@ -12,16 +12,14 @@ import (
 )
 
 type UserService struct {
-	userDAO      *dao.UserDAO
-	workspaceDao *dao.WorkspaceDao
-	helper       interfaces.HelperInterface
+	userDAO *dao.UserDAO
+	helper  interfaces.HelperInterface
 }
 
 func NewUserService(helper interfaces.HelperInterface) *UserService {
 	return &UserService{
-		helper:       helper,
-		userDAO:      dao.NewUserDAO(helper),
-		workspaceDao: dao.NewWorkspaceDao(helper),
+		helper:  helper,
+		userDAO: dao.NewUserDAO(helper),
 	}
 }
 
@@ -110,15 +108,6 @@ func (s *UserService) CreateUser(req *dto.CreateUserRequest) (*dto.UserInfo, err
 	if err := s.userDAO.Create(user); err != nil {
 		return nil, err
 	}
-	if err := s.workspaceDao.CreateMember(&model.WorkspaceMember{
-		WorkspaceID: 1,
-		UserID:      user.ID,
-		Role:        model.WorkspaceRoleAdmin,
-		Status:      1,
-	}); err != nil {
-		return nil, err
-	}
-
 	userInfo := s.convertToUserInfo(user)
 	return &userInfo, nil
 }
